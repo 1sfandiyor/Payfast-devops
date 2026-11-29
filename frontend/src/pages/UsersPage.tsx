@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { CheckCircle2, Plus, Shield } from "lucide-react";
 import { usersApi } from "../api/services";
 import { Layout } from "../components/Layout";
 import { Modal } from "../components/Modal";
@@ -9,6 +9,7 @@ export function UsersPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState<{
@@ -47,8 +48,10 @@ export function UsersPage() {
   const handleCreateUser = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     try {
       await usersApi.create(form);
+      setNotice(`Created user "${form.username}" (${form.role_name}).`);
       setForm({
         username: "",
         email: "",
@@ -64,10 +67,12 @@ export function UsersPage() {
     }
   };
 
-  const handleRoleChange = async (userId: number, roleName: RoleName) => {
+  const handleRoleChange = async (u: UserProfile, roleName: RoleName) => {
     setError("");
+    setNotice("");
     try {
-      await usersApi.update(userId, { role_name: roleName });
+      await usersApi.update(u.id, { role_name: roleName });
+      setNotice(`Updated role for "${u.username}" to ${roleName}.`);
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update role.");
@@ -76,8 +81,10 @@ export function UsersPage() {
 
   const handleToggleActive = async (u: UserProfile) => {
     setError("");
+    setNotice("");
     try {
       await usersApi.update(u.id, { is_active: !u.is_active });
+      setNotice(`${u.is_active ? "Disabled" : "Enabled"} account "${u.username}".`);
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status.");
@@ -85,72 +92,107 @@ export function UsersPage() {
   };
 
   return (
-    <Layout title="Users & Access Control">
+    <Layout
+      title="Users & Access Control"
+      subtitle="Manage team accounts and Admin, Manager, and Employee role permissions"
+      actions={
+        <button type="button" onClick={() => setModalOpen(true)} className="btn-primary py-2 text-xs">
+          <Plus className="h-3.5 w-3.5" />
+          Add Team Member
+        </button>
+      }
+    >
       <div className="space-y-5">
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         )}
+        {notice && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
 
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-slate-600">
-            Manage team member accounts and Admin / Manager / Employee role permissions.
-          </p>
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
-            <Plus className="h-4 w-4" />
-            Add User
-          </button>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="card-surface p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-navy-900">
+              <Shield className="h-4 w-4 text-sky-600" />
+              ADMIN
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Full control: users, roles, inventory, warehouses, suppliers, sales &amp; cancellations.
+            </p>
+          </div>
+          <div className="card-surface p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-navy-900">
+              <Shield className="h-4 w-4 text-emerald-600" />
+              MANAGER
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Manage catalog, stock transfers, purchases, sales &amp; full business reports.
+            </p>
+          </div>
+          <div className="card-surface p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-navy-900">
+              <Shield className="h-4 w-4 text-amber-600" />
+              EMPLOYEE
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              View stock &amp; prices and create new sales invoices (cannot delete records or cancel sales).
+            </p>
+          </div>
         </div>
 
         <div className="card-surface overflow-hidden">
           {loading ? (
-            <p className="p-6 text-center text-sm text-slate-500">Loading users...</p>
+            <p className="p-8 text-center text-sm text-slate-500">Loading team accounts...</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Username</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    <th className="px-5 py-3.5">Username</th>
+                    <th className="px-5 py-3.5">Email</th>
+                    <th className="px-5 py-3.5">Role</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {users.map((u) => (
-                    <tr key={u.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{u.username}</td>
-                      <td className="px-4 py-3 text-slate-600">{u.email}</td>
-                      <td className="px-4 py-3">
+                    <tr key={u.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5 font-semibold text-slate-900">{u.username}</td>
+                      <td className="px-5 py-3.5 text-slate-600">{u.email}</td>
+                      <td className="px-5 py-3.5">
                         <select
                           aria-label={`Role for ${u.username}`}
                           value={u.role_display}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value as RoleName)}
-                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                          onChange={(e) => handleRoleChange(u, e.target.value as RoleName)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
                         >
                           <option value="ADMIN">ADMIN</option>
                           <option value="MANAGER">MANAGER</option>
                           <option value="EMPLOYEE">EMPLOYEE</option>
                         </select>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             u.is_active
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-slate-200 text-slate-600"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                              : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {u.is_active ? "Active" : "Disabled"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-5 py-3.5 text-right">
                         <button
                           type="button"
                           onClick={() => handleToggleActive(u)}
-                          className="btn-secondary py-1 text-xs"
+                          className="btn-secondary py-1.5 text-xs"
                         >
                           {u.is_active ? "Disable" : "Enable"}
                         </button>
@@ -164,11 +206,16 @@ export function UsersPage() {
         </div>
       </div>
 
-      <Modal open={modalOpen} title="Create Team Member" onClose={() => setModalOpen(false)}>
-        <form onSubmit={handleCreateUser} className="space-y-3.5">
+      <Modal
+        open={modalOpen}
+        title="Create Team Member"
+        subtitle="Assign username, email, password, and RBAC permission role."
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={handleCreateUser} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Username</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Username</label>
               <input
                 className="input-field"
                 required
@@ -177,7 +224,7 @@ export function UsersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Role</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Role</label>
               <select
                 className="input-field"
                 value={form.role_name}
@@ -190,7 +237,7 @@ export function UsersPage() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Email</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-600">Email</label>
             <input
               type="email"
               className="input-field"
@@ -201,7 +248,7 @@ export function UsersPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">First Name</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">First Name</label>
               <input
                 className="input-field"
                 value={form.first_name}
@@ -209,7 +256,7 @@ export function UsersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Last Name</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Last Name</label>
               <input
                 className="input-field"
                 value={form.last_name}
@@ -218,7 +265,7 @@ export function UsersPage() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Password</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-600">Password (min 8 chars)</label>
             <input
               type="password"
               minLength={8}
