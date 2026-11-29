@@ -1,6 +1,6 @@
 # Contributing Guidelines — Inventory Pro
 
-Thank you for contributing to **Inventory Pro** (`payfast-<team-name>-devops`). Please follow these Git, Pull Request, and code quality standards across the team.
+Thank you for contributing to **Inventory Pro** (`Payfast-devops`). Please follow these Git, Pull Request, and code quality standards across the team.
 
 ---
 

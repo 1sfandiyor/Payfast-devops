@@ -1,6 +1,6 @@
 # Inventory Pro — Inventory & Sales Management System
 
-Production-oriented Inventory, Warehouse, Supplier, Sales, and Business Analytics platform built for a university DevOps team project (`payfast-<team-name>-devops`).
+Production-oriented Inventory, Warehouse, Supplier, Sales, and Business Analytics platform built for a university DevOps team project (`Payfast-devops`).
 
 ## Technology Stack
 
@@ -19,7 +19,7 @@ Production-oriented Inventory, Warehouse, Supplier, Sales, and Business Analytic
 ## Repository Structure
 
 ```text
-payfast-<team-name>-devops/
+Payfast-devops/
 ├── backend/
 │   ├── config/                     # Settings (base, local, prod, test), URLs, WSGI/ASGI
 │   ├── apps/

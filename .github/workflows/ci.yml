@@ -44,10 +44,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -62,11 +62,12 @@ jobs:
         working-directory: backend
         run: ruff check .
 
-      - name: Validate Django configuration and pending migrations
+      - name: Validate Django configuration, OpenAPI schema, and migrations
         working-directory: backend
         run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
+          python manage.py spectacular --validate --fail-on-warn --file /dev/null
 
       - name: Run pytest suite against PostgreSQL
         working-directory: backend
@@ -78,10 +79,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
@@ -110,7 +111,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate docker-compose configuration
         run: docker compose config --quiet
