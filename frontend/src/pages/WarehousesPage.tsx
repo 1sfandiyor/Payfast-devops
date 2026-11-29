@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeftRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Pencil, Plus, SlidersHorizontal } from "lucide-react";
 import { inventoryApi } from "../api/services";
 import { Layout } from "../components/Layout";
 import { Modal } from "../components/Modal";
@@ -19,6 +19,7 @@ export function WarehousesPage() {
   const [loading, setLoading] = useState(true);
 
   const [whModalOpen, setWhModalOpen] = useState(false);
+  const [editingWh, setEditingWh] = useState<Warehouse | null>(null);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
 
@@ -62,16 +63,21 @@ export function WarehousesPage() {
     loadData();
   }, [loadData]);
 
-  const handleCreateWarehouse = async (e: FormEvent) => {
+  const handleSaveWarehouse = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     try {
-      await inventoryApi.createWarehouse(whForm);
+      if (editingWh) {
+        await inventoryApi.updateWarehouse(editingWh.id, whForm);
+      } else {
+        await inventoryApi.createWarehouse(whForm);
+      }
       setWhForm({ name: "", code: "", location: "" });
+      setEditingWh(null);
       setWhModalOpen(false);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create warehouse.");
+      setError(err instanceof Error ? err.message : "Failed to save warehouse.");
     }
   };
 
@@ -168,7 +174,15 @@ export function WarehousesPage() {
                 <ArrowLeftRight className="h-4 w-4" />
                 Transfer Stock
               </button>
-              <button type="button" onClick={() => setWhModalOpen(true)} className="btn-primary">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingWh(null);
+                  setWhForm({ name: "", code: "", location: "" });
+                  setWhModalOpen(true);
+                }}
+                className="btn-primary"
+              >
                 <Plus className="h-4 w-4" />
                 Add Warehouse
               </button>
@@ -183,9 +197,25 @@ export function WarehousesPage() {
                 <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                   {wh.code}
                 </span>
-                <span className="text-xs font-medium text-emerald-600">
-                  {wh.total_units.toLocaleString()} units
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-emerald-600">
+                    {wh.total_units.toLocaleString()} units
+                  </span>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWh(wh);
+                        setWhForm({ name: wh.name, code: wh.code, location: wh.location });
+                        setWhModalOpen(true);
+                      }}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-navy-900"
+                      aria-label={`Edit ${wh.name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
               <h3 className="mt-2 font-semibold text-slate-900">{wh.name}</h3>
               <p className="text-xs text-slate-500">{wh.location || "No address specified"}</p>
@@ -278,8 +308,12 @@ export function WarehousesPage() {
         </div>
       </div>
 
-      <Modal open={whModalOpen} title="Add Warehouse" onClose={() => setWhModalOpen(false)}>
-        <form onSubmit={handleCreateWarehouse} className="space-y-3.5">
+      <Modal
+        open={whModalOpen}
+        title={editingWh ? "Edit Warehouse" : "Add Warehouse"}
+        onClose={() => setWhModalOpen(false)}
+      >
+        <form onSubmit={handleSaveWarehouse} className="space-y-3.5">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">Warehouse Name</label>
             <input
@@ -312,7 +346,7 @@ export function WarehousesPage() {
               Cancel
             </button>
             <button type="submit" className="btn-primary">
-              Create Warehouse
+              {editingWh ? "Save Changes" : "Create Warehouse"}
             </button>
           </div>
         </form>

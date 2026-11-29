@@ -134,10 +134,19 @@ export function ProductsPage() {
         description: newCategory.description.trim(),
       });
       setNewCategory({ name: "", description: "" });
-      setCategoryModalOpen(false);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create category.");
+    }
+  };
+
+  const handleDeleteCategory = async (id: number) => {
+    setError("");
+    try {
+      await inventoryApi.deleteCategory(id);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete category.");
     }
   };
 
@@ -387,37 +396,63 @@ export function ProductsPage() {
 
       <Modal
         open={categoryModalOpen}
-        title="New Product Category"
+        title="Manage Product Categories"
         onClose={() => setCategoryModalOpen(false)}
       >
-        <form onSubmit={handleCreateCategory} className="space-y-3.5">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Category Name</label>
-            <input
-              className="input-field"
-              required
-              value={newCategory.name}
-              onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Description</label>
-            <textarea
-              rows={2}
-              className="input-field"
-              value={newCategory.description}
-              onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })}
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setCategoryModalOpen(false)} className="btn-secondary">
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary">
-              Create Category
-            </button>
-          </div>
-        </form>
+        <div className="space-y-4">
+          {categories.length > 0 && (
+            <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              {categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="flex items-center justify-between rounded px-2.5 py-1.5 text-sm hover:bg-slate-50"
+                >
+                  <div>
+                    <span className="font-medium text-slate-800">{cat.name}</span>
+                    <span className="ml-2 text-xs text-slate-400">({cat.product_count} products)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(cat.id)}
+                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label={`Delete category ${cat.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleCreateCategory} className="space-y-3.5 border-t border-slate-200 pt-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Category Name</label>
+              <input
+                className="input-field"
+                required
+                value={newCategory.name}
+                onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Description</label>
+              <textarea
+                rows={2}
+                className="input-field"
+                value={newCategory.description}
+                onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setCategoryModalOpen(false)} className="btn-secondary">
+                Close
+              </button>
+              <button type="submit" className="btn-primary">
+                Create Category
+              </button>
+            </div>
+          </form>
+        </div>
       </Modal>
     </Layout>
   );

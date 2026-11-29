@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, XCircle } from "lucide-react";
+import { Eye, Plus, Search, XCircle } from "lucide-react";
 import { inventoryApi, salesApi } from "../api/services";
 import { Layout } from "../components/Layout";
 import { Modal } from "../components/Modal";
@@ -19,6 +19,7 @@ export function SalesPage() {
   const [error, setError] = useState("");
 
   const [saleModalOpen, setSaleModalOpen] = useState(false);
+  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const [saleForm, setSaleForm] = useState<{
     warehouse: string;
     customer_name: string;
@@ -169,7 +170,7 @@ export function SalesPage() {
                     <th className="px-4 py-3">Sold By</th>
                     <th className="px-4 py-3 text-right">Total</th>
                     <th className="px-4 py-3">Status</th>
-                    {canCancel && <th className="px-4 py-3 text-right">Action</th>}
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -196,9 +197,17 @@ export function SalesPage() {
                           {sale.status}
                         </span>
                       </td>
-                      {canCancel && (
-                        <td className="px-4 py-3 text-right">
-                          {sale.status === "COMPLETED" && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSale(sale)}
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Details
+                          </button>
+                          {canCancel && sale.status === "COMPLETED" && (
                             <button
                               type="button"
                               onClick={() => handleCancelSale(sale.id)}
@@ -208,8 +217,8 @@ export function SalesPage() {
                               Cancel
                             </button>
                           )}
-                        </td>
-                      )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -358,6 +367,65 @@ export function SalesPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(selectedSale)}
+        title={selectedSale ? `Invoice ${selectedSale.invoice_number}` : "Invoice Details"}
+        onClose={() => setSelectedSale(null)}
+        maxWidth="max-w-xl"
+      >
+        {selectedSale && (
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs">
+              <div>
+                <p className="text-slate-500">Customer</p>
+                <p className="font-semibold text-slate-900">{selectedSale.customer_name}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Warehouse</p>
+                <p className="font-semibold text-slate-900">{selectedSale.warehouse_name}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Sold By</p>
+                <p className="font-semibold text-slate-900">{selectedSale.sold_by_username}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Status</p>
+                <p className="font-semibold text-slate-900">{selectedSale.status}</p>
+              </div>
+            </div>
+
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="py-2">Product</th>
+                  <th className="py-2 text-right">Qty</th>
+                  <th className="py-2 text-right">Unit Price</th>
+                  <th className="py-2 text-right">Line Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {selectedSale.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="py-2 font-medium text-slate-900">
+                      {item.product_name}{" "}
+                      <span className="text-xs text-slate-400">({item.product_sku})</span>
+                    </td>
+                    <td className="py-2 text-right">{item.quantity}</td>
+                    <td className="py-2 text-right">${item.unit_price}</td>
+                    <td className="py-2 text-right font-semibold">${item.line_total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="flex items-center justify-between border-t border-slate-200 pt-3">
+              <span className="font-medium text-slate-600">Grand Total</span>
+              <span className="text-lg font-bold text-navy-900">${selectedSale.total_amount}</span>
+            </div>
+          </div>
+        )}
       </Modal>
     </Layout>
   );

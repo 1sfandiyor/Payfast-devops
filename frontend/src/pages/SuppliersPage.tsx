@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Pencil, Plus, Trash2, XCircle } from "lucide-react";
 import { inventoryApi, suppliersApi } from "../api/services";
 import { Layout } from "../components/Layout";
 import { Modal } from "../components/Modal";
@@ -18,6 +18,7 @@ export function SuppliersPage() {
   const [error, setError] = useState("");
 
   const [supModalOpen, setSupModalOpen] = useState(false);
+  const [editingSup, setEditingSup] = useState<Supplier | null>(null);
   const [poModalOpen, setPoModalOpen] = useState(false);
 
   const [supForm, setSupForm] = useState({
@@ -67,16 +68,21 @@ export function SuppliersPage() {
     loadData();
   }, [loadData]);
 
-  const handleCreateSupplier = async (e: FormEvent) => {
+  const handleSaveSupplier = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     try {
-      await suppliersApi.createSupplier(supForm);
+      if (editingSup) {
+        await suppliersApi.updateSupplier(editingSup.id, supForm);
+      } else {
+        await suppliersApi.createSupplier(supForm);
+      }
       setSupForm({ name: "", contact_person: "", email: "", phone: "", address: "" });
+      setEditingSup(null);
       setSupModalOpen(false);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create supplier.");
+      setError(err instanceof Error ? err.message : "Failed to save supplier.");
     }
   };
 
@@ -165,7 +171,15 @@ export function SuppliersPage() {
           </p>
           {canWrite && (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setSupModalOpen(true)} className="btn-secondary">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingSup(null);
+                  setSupForm({ name: "", contact_person: "", email: "", phone: "", address: "" });
+                  setSupModalOpen(true);
+                }}
+                className="btn-secondary"
+              >
                 <Plus className="h-4 w-4" />
                 Add Supplier
               </button>
@@ -208,14 +222,34 @@ export function SuppliersPage() {
                       <td className="px-4 py-3 text-right font-medium text-slate-800">{s.purchase_count}</td>
                       {canWrite && (
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSupplier(s.id)}
-                            className="rounded p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                            aria-label={`Delete ${s.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSup(s);
+                                setSupForm({
+                                  name: s.name,
+                                  contact_person: s.contact_person,
+                                  email: s.email,
+                                  phone: s.phone,
+                                  address: s.address,
+                                });
+                                setSupModalOpen(true);
+                              }}
+                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-navy-900"
+                              aria-label={`Edit ${s.name}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSupplier(s.id)}
+                              className="rounded p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                              aria-label={`Delete ${s.name}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -304,8 +338,12 @@ export function SuppliersPage() {
         </div>
       </div>
 
-      <Modal open={supModalOpen} title="Add Supplier" onClose={() => setSupModalOpen(false)}>
-        <form onSubmit={handleCreateSupplier} className="space-y-3.5">
+      <Modal
+        open={supModalOpen}
+        title={editingSup ? "Edit Supplier" : "Add Supplier"}
+        onClose={() => setSupModalOpen(false)}
+      >
+        <form onSubmit={handleSaveSupplier} className="space-y-3.5">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">Company Name</label>
             <input
