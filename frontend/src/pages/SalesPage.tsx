@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Eye, Plus, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, Plus, Search, XCircle } from "lucide-react";
 import { inventoryApi, salesApi } from "../api/services";
 import { Layout } from "../components/Layout";
 import { Modal } from "../components/Modal";
@@ -17,6 +17,7 @@ export function SalesPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const [saleModalOpen, setSaleModalOpen] = useState(false);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
@@ -86,8 +87,9 @@ export function SalesPage() {
   const handleCreateSale = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     try {
-      await salesApi.createSale({
+      const created = await salesApi.createSale({
         warehouse: Number(saleForm.warehouse),
         customer_name: saleForm.customer_name.trim() || "Walk-in Customer",
         notes: saleForm.notes.trim(),
@@ -98,16 +100,19 @@ export function SalesPage() {
         })),
       });
       setSaleModalOpen(false);
+      setNotice(`Completed sale ${created.invoice_number} ($${created.total_amount}). Stock deducted automatically.`);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not complete sale.");
     }
   };
 
-  const handleCancelSale = async (id: number) => {
+  const handleCancelSale = async (sale: Sale) => {
     setError("");
+    setNotice("");
     try {
-      await salesApi.cancelSale(id);
+      await salesApi.cancelSale(sale.id);
+      setNotice(`Cancelled sale ${sale.invoice_number} and restored stock.`);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to cancel sale.");
@@ -115,94 +120,115 @@ export function SalesPage() {
   };
 
   return (
-    <Layout title="Sales & Transactions">
+    <Layout
+      title="Sales & Transactions"
+      subtitle="Create invoices with automatic stock deduction and review transaction history"
+      actions={
+        <button type="button" onClick={openSaleModal} className="btn-primary py-2 text-xs">
+          <Plus className="h-3.5 w-3.5" />
+          New Sale
+        </button>
+      }
+    >
       <div className="space-y-5">
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         )}
+        {notice && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
 
-        <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-3">
-            <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search invoice # or customer..."
-                className="input-field pl-9"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="input-field w-auto min-w-[160px]"
-            >
-              <option value="">All Statuses</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
+        <div className="card-surface flex flex-wrap items-center gap-3 p-4">
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by invoice # or customer name..."
+              className="input-field pl-10"
+            />
           </div>
 
-          <button type="button" onClick={openSaleModal} className="btn-primary">
-            <Plus className="h-4 w-4" />
-            New Sale
-          </button>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="input-field w-auto min-w-[170px]"
+          >
+            <option value="">All Statuses</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
         </div>
 
         <div className="card-surface overflow-hidden">
           {loading ? (
-            <p className="p-6 text-center text-sm text-slate-500">Loading sales transactions...</p>
+            <p className="p-8 text-center text-sm text-slate-500">Loading sales transactions...</p>
           ) : sales.length === 0 ? (
-            <p className="p-8 text-center text-sm text-slate-400">No sales transactions recorded yet.</p>
+            <div className="p-10 text-center">
+              <p className="text-sm font-semibold text-slate-700">No sales transactions recorded yet</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Click &ldquo;New Sale&rdquo; to create your first invoice and update stock.
+              </p>
+              <button type="button" onClick={openSaleModal} className="btn-primary mt-4">
+                <Plus className="h-4 w-4" />
+                Create First Sale
+              </button>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Invoice</th>
-                    <th className="px-4 py-3">Customer</th>
-                    <th className="px-4 py-3">Warehouse</th>
-                    <th className="px-4 py-3">Items</th>
-                    <th className="px-4 py-3">Sold By</th>
-                    <th className="px-4 py-3 text-right">Total</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3.5">Invoice</th>
+                    <th className="px-5 py-3.5">Customer</th>
+                    <th className="px-5 py-3.5">Warehouse</th>
+                    <th className="px-5 py-3.5">Items</th>
+                    <th className="px-5 py-3.5">Sold By</th>
+                    <th className="px-5 py-3.5 text-right">Total</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {sales.map((sale) => (
-                    <tr key={sale.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{sale.invoice_number}</td>
-                      <td className="px-4 py-3 text-slate-700">{sale.customer_name}</td>
-                      <td className="px-4 py-3 text-slate-600">{sale.warehouse_name}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                    <tr key={sale.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-900">
+                        {sale.invoice_number}
+                      </td>
+                      <td className="px-5 py-3.5 font-medium text-slate-800">{sale.customer_name}</td>
+                      <td className="px-5 py-3.5 text-slate-600">{sale.warehouse_name}</td>
+                      <td className="px-5 py-3.5 text-xs text-slate-600">
                         {sale.items.map((it) => `${it.product_name} × ${it.quantity}`).join(", ")}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{sale.sold_by_username}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      <td className="px-5 py-3.5 text-xs font-medium text-slate-600">
+                        {sale.sold_by_username}
+                      </td>
+                      <td className="tabular-nums px-5 py-3.5 text-right font-bold text-slate-900">
                         ${sale.total_amount}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             sale.status === "COMPLETED"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-slate-200 text-slate-600"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                              : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {sale.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setSelectedSale(sale)}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             Details
@@ -210,8 +236,8 @@ export function SalesPage() {
                           {canCancel && sale.status === "COMPLETED" && (
                             <button
                               type="button"
-                              onClick={() => handleCancelSale(sale.id)}
-                              className="inline-flex items-center gap-1 rounded border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                              onClick={() => handleCancelSale(sale)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               Cancel
@@ -231,13 +257,14 @@ export function SalesPage() {
       <Modal
         open={saleModalOpen}
         title="Create New Sale"
+        subtitle="Stock is checked and deducted atomically when the sale is completed."
         onClose={() => setSaleModalOpen(false)}
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateSale} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Warehouse</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Warehouse</label>
               <select
                 aria-label="Warehouse"
                 className="input-field"
@@ -254,7 +281,7 @@ export function SalesPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Customer Name</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Customer Name</label>
               <input
                 aria-label="Customer Name"
                 className="input-field"
@@ -264,9 +291,11 @@ export function SalesPage() {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase text-slate-600">Line Items</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Line Items
+              </label>
               <button
                 type="button"
                 onClick={() =>
@@ -275,7 +304,7 @@ export function SalesPage() {
                     items: [...saleForm.items, { product: "", quantity: "1", unit_price: "0.00" }],
                   })
                 }
-                className="text-xs font-semibold text-sky-700 hover:underline"
+                className="text-xs font-semibold text-sky-600 hover:underline"
               >
                 + Add Product
               </button>
@@ -342,7 +371,7 @@ export function SalesPage() {
                         items: saleForm.items.filter((_, i) => i !== idx),
                       })
                     }
-                    className="col-span-1 text-xs text-rose-600 hover:underline"
+                    className="col-span-1 text-sm font-bold text-rose-600 hover:text-rose-700"
                   >
                     ×
                   </button>
@@ -351,9 +380,9 @@ export function SalesPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-            <span className="text-sm font-medium text-slate-600">Calculated Total</span>
-            <span className="text-lg font-bold text-navy-900" data-testid="sale-estimated-total">
+          <div className="flex items-center justify-between rounded-xl bg-navy-900/5 px-4 py-3.5">
+            <span className="text-sm font-semibold text-slate-600">Calculated Total</span>
+            <span className="tabular-nums text-xl font-bold text-navy-900" data-testid="sale-estimated-total">
               ${estimatedTotal.toFixed(2)}
             </span>
           </div>
@@ -372,57 +401,60 @@ export function SalesPage() {
       <Modal
         open={Boolean(selectedSale)}
         title={selectedSale ? `Invoice ${selectedSale.invoice_number}` : "Invoice Details"}
+        subtitle="Full line-item breakdown and warehouse dispatch summary."
         onClose={() => setSelectedSale(null)}
         maxWidth="max-w-xl"
       >
         {selectedSale && (
           <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-xs">
               <div>
                 <p className="text-slate-500">Customer</p>
-                <p className="font-semibold text-slate-900">{selectedSale.customer_name}</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selectedSale.customer_name}</p>
               </div>
               <div>
                 <p className="text-slate-500">Warehouse</p>
-                <p className="font-semibold text-slate-900">{selectedSale.warehouse_name}</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selectedSale.warehouse_name}</p>
               </div>
               <div>
                 <p className="text-slate-500">Sold By</p>
-                <p className="font-semibold text-slate-900">{selectedSale.sold_by_username}</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selectedSale.sold_by_username}</p>
               </div>
               <div>
                 <p className="text-slate-500">Status</p>
-                <p className="font-semibold text-slate-900">{selectedSale.status}</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selectedSale.status}</p>
               </div>
             </div>
 
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="py-2">Product</th>
-                  <th className="py-2 text-right">Qty</th>
-                  <th className="py-2 text-right">Unit Price</th>
-                  <th className="py-2 text-right">Line Total</th>
+                  <th className="py-2.5">Product</th>
+                  <th className="py-2.5 text-right">Qty</th>
+                  <th className="py-2.5 text-right">Unit Price</th>
+                  <th className="py-2.5 text-right">Line Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {selectedSale.items.map((item) => (
                   <tr key={item.id}>
-                    <td className="py-2 font-medium text-slate-900">
+                    <td className="py-2.5 font-semibold text-slate-900">
                       {item.product_name}{" "}
-                      <span className="text-xs text-slate-400">({item.product_sku})</span>
+                      <span className="font-mono text-xs font-normal text-slate-400">
+                        ({item.product_sku})
+                      </span>
                     </td>
-                    <td className="py-2 text-right">{item.quantity}</td>
-                    <td className="py-2 text-right">${item.unit_price}</td>
-                    <td className="py-2 text-right font-semibold">${item.line_total}</td>
+                    <td className="tabular-nums py-2.5 text-right">{item.quantity}</td>
+                    <td className="tabular-nums py-2.5 text-right">${item.unit_price}</td>
+                    <td className="tabular-nums py-2.5 text-right font-semibold">${item.line_total}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
             <div className="flex items-center justify-between border-t border-slate-200 pt-3">
-              <span className="font-medium text-slate-600">Grand Total</span>
-              <span className="text-lg font-bold text-navy-900">${selectedSale.total_amount}</span>
+              <span className="font-semibold text-slate-600">Grand Total</span>
+              <span className="tabular-nums text-xl font-bold text-navy-900">${selectedSale.total_amount}</span>
             </div>
           </div>
         )}
